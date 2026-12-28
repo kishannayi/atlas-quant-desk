@@ -1,10 +1,10 @@
-# Atlas Quant Desk 1.0 — Independent research terminal
+# Atlas Quant Desk 1.1 — Independent research terminal
 
 ## Start on Windows 11
 1. Extract the ZIP to an ordinary local folder (e.g. Documents/AtlasQuantDesk).
 2. Double-click `START_ATLAS.bat`, or open `Atlas_Quant_Desk.html` in Edge/Chrome.
 3. No installation, account, API key, Python or internet is needed for the built-in demonstration.
-4. The default Gold demonstration intentionally ends near a pending SELL setup so you can inspect the **illustrative** entry, stop, targets and replay. It uses deterministic synthetic, not market, candles.
+4. Live mode starts by default. Explicitly choose Demo to view deterministic synthetic candles. No demo price is used for live analysis.
 
 ## Working model
 - Choose XAUUSD, BTCUSDT or EURUSD, then 15m/1H/4H and a strategy.
@@ -19,7 +19,7 @@
 - Trade planner size = modeled units, not broker lots. Actual CFD sizing needs broker tick value, contract size, margin and quote/account conversion.
 
 ## Real historical candles (read-only)
-The HTML doesn't connect to a broker itself. You can import the following CSV columns:
+You can connect live providers as described below, or import historical CSV with these columns:
 `timestamp,open,high,low,close,volume` (volume optional). Use UTC candle opening timestamps and only completed candles. Select the intended instrument first, then import. 1/5/15/30/60/240 minute source bars supported; only compatible aggregation timeframes are enabled. Higher timeframe buckets must contain all constituent candles. Missing history may prevent regime warmup; ideally use thousands of 15m bars. A symbol with custom broker precision can display rounded prices.
 
 ### MT5 Gold export (Windows; optional)
@@ -29,7 +29,7 @@ Use the Python interpreter where MetaTrader5 is already installed. Open your ter
 python bridge.py mt5 --symbol XAUUSD --timeframe M15 --bars 6000 --output gold_data.csv
 ```
 
-Select XAUUSD inside the desk, click Import OHLC CSV and choose gold_data.csv. The bridge excludes the current forming bar. It calls no order functionality. If MetaTrader5 isn't available, export CSV manually from your data provider instead. Keep checking for new closed bars by re-exporting and importing. No automated refresh is included.
+Select XAUUSD inside the desk, click Import OHLC CSV and choose gold_data.csv. The bridge excludes the current forming bar. It calls no order functionality. If MetaTrader5 isn't available, export CSV manually from your data provider instead. Keep checking for new closed bars by re-exporting and importing. The live MT5 bridge below automates read-only refresh.
 
 ### CCXT public crypto example
 Use the interpreter in your installed CCXT environment. Exchange market availability and history limits vary:
@@ -55,10 +55,10 @@ Read-only OHLC sources / CSV
     -> chart + chronological replay + holdout
     -> CSV journal
 ```
-Integration roles are specified in REPO_INTEGRATION.md; only the built-in engine and CSV bridge are implemented. The original installed directories described in the supplied manifest were not visible in this workspace. Remote agent workflows, economic calendar, real-time streaming, backtesting engine comparison and Kronos models are not wired. No LLM is required for V1; it is a deterministic rules engine. Do not use any claims of profitability from synthetic data.
+Integration roles are specified in REPO_INTEGRATION.md; only the built-in engine and CSV bridge are implemented. The original installed directories described in the supplied manifest were not visible in this workspace. Remote agent workflows, economic calendar, real-time streaming, backtesting engine comparison and Kronos models are not wired. The signal engine is deterministic; it is not a trained AI model. Do not use any claims of profitability from synthetic data.
 
 ## Validation
-`node tests.js` tests 27 combinations (3 markets × 3 intervals × 3 strategies), causal-prefix invariance at all chart intervals, OHLC parsing, trade ordering, stop-priority behavior and accounting. `python -m py_compile bridge.py` verifies Python syntax. Actual MT5/CCXT exports need testing in your installed environment and market connectivity. The local browser executable was missing, so browser verification was unavailable in the file-building environment; open index.html or the GitHub Pages deployment when enabled.
+`node tests.js` tests 27 combinations (3 markets × 3 intervals × 3 strategies), causal-prefix invariance at all chart intervals, OHLC parsing, trade ordering, stop-priority behavior and accounting. `python -m py_compile bridge.py` verifies Python syntax. Actual MT5/CCXT exports and authenticated provider requests need testing in your installed environment and market connectivity. The local browser executable was missing, so browser verification was unavailable in the file-building environment; see delivered demo if published.
 
 ## Source
 - `engine.js` — deterministic indicators, signals, research execution and CSV validation.
@@ -67,3 +67,14 @@ Integration roles are specified in REPO_INTEGRATION.md; only the built-in engine
 - `build.py` — bundles engine/UI scripts into the standalone single HTML file.
 - `bridge.py` — read-only export / environment discovery.
 - `tests.js` — Node assertion tests.
+
+## V1.1 live market mode
+Live is the default. Demo and CSV remain explicit research modes; they are never substituted for live candles. If a provider fails, the desk returns WAIT FOR DATA rather than fabricating signals.
+
+- **Auto · public feeds:** Gold uses the Gold API XAU spot quote, which is quoted separately from candle prices and updates at roughly 30 seconds; it does not supply intraday OHLC. BTC/USDT receives actual Binance public spot candles, if available in your region/browser. EUR/USD requires a candle provider. No Gold crypto proxy is substituted.
+- **Twelve Data:** Select the provider and enter a personal read-only market-data key (not a broker login or trade key) on the dashboard. The key stays in current page memory, is sent only to Twelve Data and is never committed, stored persistently or collected by Atlas. Verify the provider's entitlement for XAU/USD, EUR/USD and BTC/USDT; commodity intraday data can require an eligible subscription. Provider CORS or quota may affect access. The current timeframe requests real historical/recent closed candle bars; refreshes every two minutes while the page is visible.
+- **MT5 broker (PC):** Extract the project or clone it, open connected MetaTrader 5 on Windows, use the Python interpreter where MetaTrader5 is installed, and run `START_MT5_LIVE.bat`. The app serves its own local page at http://127.0.0.1:8765 and auto-selects MT5. If your broker uses a different symbol, configure the exact ticker: `python live_server.py --gold GOLD --forex EURUSD --allow-github`. Only map the correct instruments; BTC/USDT differs from BTC/USD. The bridge binds to loopback only, is read-only, and never reads account balances or sends orders. The optional GitHub Pages connection may require browser local-network permission; local dashboard is the reliable route on the same PC. It does not expose a public tunnel or allow a phone to reach your PC.
+- Auto/BTC and MT5 candles update approximately every minute; Twelve Data candles update every two minutes; current forming candles are excluded. Data freshness is based on the newest closed bar's timestamp, not merely whether a request succeeds. Stale data, disconnects, unavailable symbols, and insufficient history can result in WAIT.
+- **Live data, simulated trades:** the engine recomputes signals, risk and simulated historical metrics from genuine closed bars. It does not send broker orders. Quotes can differ from broker executable prices. Paper positions and metrics are not a real account balance or proof of profit.
+
+Provider references: https://gold-api.com/faqs ; https://twelvedata.com/docs ; https://support.twelvedata.com/en/articles/5656039-how-to-get-historical-prices ; https://developers.binance.com/docs/binance-spot-api-docs/rest-api/market-data-endpoints .
