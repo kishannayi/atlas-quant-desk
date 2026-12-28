@@ -17,3 +17,14 @@ let q=L.goldQuote({price:2000,updatedAt:new Date(now-3000).toISOString()});asser
 let combined=L.merge(actual.slice(0,150),actual.slice(135));assert.deepEqual(combined,actual);
 assert.throws(()=>L.validate(rows.slice(0,5),tf,now),/fewer/);
 console.log('PASS: closed candle filtering, stale gate, malformed / duplicate bar rejection, provider parsing, quote timestamp, merging and warm-up.');
+
+const pc=new URL('http://127.0.0.1:8765/');
+const privateMobile=new URL('https://my-pc.example.ts.net/');
+const pages=new URL('https://kishannayi.github.io/atlas-quant-desk/');
+assert.equal(L.bridgeEndpoint(pc),'http://127.0.0.1:8765/api/candles');
+assert.equal(L.bridgeEndpoint(privateMobile,true),'https://my-pc.example.ts.net/api/candles');
+assert.equal(L.bridgeEndpoint(pages,false),'http://127.0.0.1:8765/api/candles');
+assert(!L.isBridgePage(pages,false));
+assert(L.isBridgePage(privateMobile,true));
+assert(!L.isBridgePage(privateMobile,false));
+console.log('PASS: private bridge same-origin routing and static GitHub isolation');

@@ -81,3 +81,14 @@ Live is the default. Demo and CSV remain explicit research modes; they are never
 Provider references: https://gold-api.com/faqs ; https://twelvedata.com/docs ; https://support.twelvedata.com/en/articles/5656039-how-to-get-historical-prices ; https://developers.binance.com/docs/binance-spot-api-docs/rest-api/market-data-endpoints .
 
 MT5 connector unit tests: `python -m unittest test_mt5_bridge.py` covers exact and suffixed symbols, currency mismatch, ambiguity, expiring instruments, server-clock offset detection and UTC conversion of closed bars. These are fixture tests, not a live broker connection.
+
+
+## Private mobile dashboard (optional)
+GitHub Pages is static; selecting MT5 from a phone tries the phone's localhost, not your Windows PC. To view the same read-only broker feed on an authorized phone, use a private HTTPS reverse proxy to the existing PC bridge. For example, after installing and signing into Tailscale on the PC and phone, restrict tailnet access to intended devices, keep the bridge bound to 127.0.0.1:8765, and (from an administrator PowerShell) run:
+
+```powershell
+tailscale serve --bg http://127.0.0.1:8765
+tailscale serve status
+```
+
+Open the private HTTPS URL printed by Serve on the phone, with Tailscale connected. Enable tailnet HTTPS when prompted. This bridge-served page automatically selects MT5 and requests the same-origin API. Do not use Funnel, public tunnels, router port forwarding, or publish broker credentials/data to GitHub. Keep MT5, the bridge, the PC network and the private VPN running. On a shared tailnet, verify access controls before enabling Serve. The GitHub Pages link remains the public frontend, not the mobile broker feed. See https://tailscale.com/docs/reference/tailscale-cli/serve .

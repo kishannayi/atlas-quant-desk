@@ -176,7 +176,10 @@ def main():
             if parsed.path in ("/","/index.html"):
                 html=ROOT/"Atlas_Quant_Desk.html"
                 if not html.exists(): self.respond(404,{"error":"Dashboard HTML missing"});return
-                self.respond(200,html.read_bytes(),"text/html; charset=utf-8");return
+                # Mark only the HTML actually served by this bridge. Static GitHub
+                # Pages remains unmarked, so no remote API origin is guessed.
+                document=html.read_bytes().replace(b'<meta name="atlas-bridge" content="off">',b'<meta name="atlas-bridge" content="on">',1)
+                self.respond(200,document,"text/html; charset=utf-8");return
             if parsed.path=="/api/status":
                 try: self.respond(200,status())
                 except Exception as e: self.respond(503,{"error":str(e)})
