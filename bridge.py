@@ -85,10 +85,20 @@ def mt5_data(a):
     try:
         if not mt5.symbol_select(a.symbol,True):
             raise RuntimeError(f"Symbol unavailable: {a.symbol}. Use the exact name from MT5 Market Watch.")
+        # MT5 bar times are in the broker server clock, not UTC.
+        from live_server import estimate_offset
+        if a.server_utc_offset is not None:
+            offset=int(a.server_utc_offset*3600)
+        else:
+            tick=mt5.symbol_info_tick(a.symbol)
+            offset=estimate_offset((tick.time_msc/1000.0) if tick and tick.time_msc else (tick.time if tick else 0),time.time())
+            if offset is None:
+                raise RuntimeError("Cannot detect the broker server clock offset (no recent tick). Pass --server-utc-offset HOURS.")
+        print(f"Broker server clock: UTC{offset/3600:+g}h; timestamps converted to UTC.")
         rates=mt5.copy_rates_from_pos(a.symbol,frames[a.timeframe],1,a.bars)
         if rates is None:
             raise RuntimeError(f"MT5 no data: {mt5.last_error()}")
-        rows=[[iso(int(r["time"])),float(r["open"]),float(r["high"]),float(r["low"]),float(r["close"]),int(r["tick_volume"])] for r in rates]
+        rows=[[iso(int(r["time"])-offset),float(r["open"]),float(r["high"]),float(r["low"]),float(r["close"]),int(r["tick_volume"])] for r in rates]
         write(rows,a.output)
     finally:
         mt5.shutdown()
@@ -99,7 +109,7 @@ def main():
     pr=sub.add_parser("probe")
     pr.add_argument("--root",default=os.getenv("ATLAS_TRADING_ROOT",str(Path.home()/"trading")))
     c=sub.add_parser("ccxt");c.add_argument("--exchange",default="kraken");c.add_argument("--symbol",default="BTC/USDT");c.add_argument("--timeframe",default="15m",choices=["1m","5m","15m","30m","1h","4h"]);c.add_argument("--bars",type=int,default=2000);c.add_argument("--output",default="market_data.csv")
-    m=sub.add_parser("mt5");m.add_argument("--symbol",default="XAUUSD");m.add_argument("--timeframe",default="M15",choices=["M1","M5","M15","M30","H1","H4"]);m.add_argument("--bars",type=int,default=6000);m.add_argument("--terminal",default=None);m.add_argument("--output",default="gold_data.csv")
+    m=sub.add_parser("mt5");m.add_argument("--symbol",default="XAUUSD");m.add_argument("--timeframe",default="M15",choices=["M1","M5","M15","M30","H1","H4"]);m.add_argument("--bars",type=int,default=6000);m.add_argument("--terminal",default=None);m.add_argument("--output",default="gold_data.csv");m.add_argument("--server-utc-offset",type=float,default=None)
     a=parser.parse_args()
     if hasattr(a,"bars") and not (100<=a.bars<=100000):
         parser.error("--bars must be between 100 and 100000")
