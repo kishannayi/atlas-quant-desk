@@ -28,3 +28,8 @@ assert(!L.isBridgePage(pages,false));
 assert(L.isBridgePage(privateMobile,true));
 assert(!L.isBridgePage(privateMobile,false));
 console.log('PASS: private bridge same-origin routing and static GitHub isolation');
+
+assert.equal(L.privateBridgeOrigin(' https://my-pc.example.ts.net/ '),'https://my-pc.example.ts.net');
+assert.equal(L.privateBridgeEndpoint('https://my-pc.example.ts.net'),'https://my-pc.example.ts.net/api/candles');
+for(const invalid of ['http://my-pc.example.ts.net','https://my-pc.example.ts.net.evil.com','https://user:pass@my-pc.example.ts.net','https://my-pc.example.ts.net:9999','https://my-pc.example.ts.net/a','https://my-pc.example.ts.net/?secret=1','https://my-pc.example.ts.net/#secret','https://127.0.0.1'])assert.throws(()=>L.privateBridgeOrigin(invalid));
+console.log('PASS: private web connection allows only clean Tailscale HTTPS origins');
