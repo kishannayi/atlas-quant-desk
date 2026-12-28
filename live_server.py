@@ -10,12 +10,34 @@ PORT = 8765
 GITHUB_ORIGIN = "https://kishannayi.github.io"
 LOCK = threading.Lock()
 SYMBOLS = ("XAUUSD", "BTCUSDT", "EURUSD")
+PAIRS = {"XAUUSD": ("XAU", "USD"), "BTCUSDT": ("BTC", "USDT"), "EURUSD": ("EUR", "USD")}
+
+def resolve_symbol(symbol, configured, available):
+    """Match only the same base/quote pair; never guess across instruments."""
+    base, quote = PAIRS[symbol]
+    compatible = [i for i in available
+                  if str(getattr(i, "currency_base", "")).upper() == base
+                  and str(getattr(i, "currency_profit", "")).upper() == quote
+                  and not getattr(i, "expiration_time", 0)]
+    if configured != "auto":
+        matches = [i for i in compatible if i.name == configured]
+        if len(matches) == 1: return matches[0].name
+        raise ValueError(f"{configured} is unavailable or not verified as {symbol}.")
+    exact = [i for i in compatible if i.name.upper() == symbol]
+    if len(exact) == 1: return exact[0].name
+    candidates = compatible
+    if len(candidates) == 1: return candidates[0].name
+    if not candidates:
+        raise ValueError(f"No verified {symbol} instrument on this broker.")
+    visible = [i for i in candidates if getattr(i, "visible", False)]
+    if len(visible) == 1: return visible[0].name
+    raise ValueError(f"Multiple {symbol} symbols: {', '.join(i.name for i in candidates[:12])}. Set the exact symbol using the launcher argument.")
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--gold", default="XAUUSD", help="Exact MT5 Gold symbol")
-    parser.add_argument("--bitcoin", default="BTCUSDT", help="Exact MT5 BTC/USDT symbol; do not map a USD CFD to BTC/USDT")
-    parser.add_argument("--forex", default="EURUSD", help="Exact MT5 EUR/USD symbol")
+    parser.add_argument("--gold", default="auto", help="Exact MT5 Gold symbol or auto")
+    parser.add_argument("--bitcoin", default="auto", help="Exact MT5 BTC/USDT symbol or auto; do not map a USD CFD to BTC/USDT")
+    parser.add_argument("--forex", default="auto", help="Exact MT5 EUR/USD symbol or auto")
     parser.add_argument("--terminal", help="Optional MT5 terminal executable path")
     parser.add_argument("--allow-github", action="store_true", help="Allow the user's GitHub Pages origin to read the local bridge")
     parser.add_argument("--no-browser", action="store_true")
@@ -35,8 +57,14 @@ def main():
 
     def candles(symbol, tf):
         # Only read market data; no order functions, balance or account info.
-        broker = names[symbol]
         with LOCK:
+            terminal = mt5.terminal_info()
+            if terminal is None or not terminal.connected:
+                raise ValueError("MT5 is not connected to its broker. Log in and check the connection.")
+            available = mt5.symbols_get()
+            if not available:
+                raise ValueError("MT5 has not returned the broker instrument list.")
+            broker = resolve_symbol(symbol, names[symbol], available)
             if not mt5.symbol_select(broker, True):
                 raise ValueError(f"{broker} not available. Set the exact Market Watch symbol in launcher arguments.")
             rates=mt5.copy_rates_from_pos(broker,frames[tf],0,2001)
